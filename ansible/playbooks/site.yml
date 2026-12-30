@@ -1,0 +1,18 @@
+---
+# Safe to run repeatedly. Connects as admin_user, so it cannot even start
+# unless the user created by bootstrap.yml can log in.
+- name: Configure and harden the server
+  hosts: servers
+  become: true
+  pre_tasks:
+    - name: Check that this is a supported Ubuntu release
+      ansible.builtin.assert:
+        that:
+          - ansible_facts['distribution'] == 'Ubuntu'
+          - ansible_facts['distribution_version'] is version('22.04', '>=')
+        fail_msg: This playbook supports Ubuntu 22.04 and newer.
+        quiet: true
+  roles:
+    - role: base
+    - role: firewall
+    - role: ssh_hardening

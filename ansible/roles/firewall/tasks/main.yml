@@ -1,0 +1,28 @@
+---
+- name: Install ufw
+  ansible.builtin.apt:
+    name: ufw
+    state: present
+    lock_timeout: 300
+
+# SSH_CONNECTION is "client-ip client-port server-ip server-port". Its last field
+# is the port sshd really uses, even if it is not 22 or sits behind port forwarding.
+- name: Find the SSH port of the current connection
+  ansible.builtin.command: printenv SSH_CONNECTION
+  become: false # sudo would strip the variable
+  register: firewall_ssh_connection
+  changed_when: false
+  check_mode: false
+
+- name: Allow SSH before anything is blocked
+  community.general.ufw:
+    rule: allow
+    port: "{{ firewall_ssh_connection.stdout.split()[3] }}"
+    proto: tcp
+    comment: SSH
+
+- name: Deny other incoming traffic and turn the firewall on
+  community.general.ufw:
+    state: enabled
+    direction: incoming
+    default: deny

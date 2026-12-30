@@ -1,0 +1,3 @@
+# The "ansible" package bundles the collections used here (ansible.posix and
+# community.general), so this one pin fixes every version.
+ansible==14.7.0

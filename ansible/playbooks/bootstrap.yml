@@ -1,0 +1,12 @@
+---
+# Run once on a fresh server, using the account the provider gave you.
+# It only adds access. Nothing is disabled here.
+- name: Create the regular sudo user
+  hosts: servers
+  become: true
+  gather_facts: false
+  vars:
+    bootstrap_user: root
+    ansible_user: "{{ bootstrap_user }}"
+  roles:
+    - role: admin_user

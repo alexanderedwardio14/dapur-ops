@@ -1,0 +1,42 @@
+---
+name: Lint
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  ansible:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # Actions are pinned to commits because tags can be moved.
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: |
+            requirements-dev.txt
+            ansible/requirements.txt
+
+      - name: Install tools
+        run: pip install -r requirements-dev.txt
+
+      - name: Check YAML style
+        run: yamllint --strict .
+
+      - name: Check playbook syntax
+        working-directory: ansible
+        run: ansible-playbook -i inventory/hosts.example.yml --syntax-check playbooks/bootstrap.yml playbooks/site.yml
+
+      - name: Check Ansible best practices
+        working-directory: ansible
+        run: ansible-lint --offline --strict -c ../.ansible-lint.yml

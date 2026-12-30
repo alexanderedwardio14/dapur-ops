@@ -1,0 +1,9 @@
+# {{ ansible_managed }}
+# sshd keeps the FIRST value it reads for a setting. The 00- prefix makes this
+# file win over others here, such as 50-cloud-init.conf, which may allow passwords.
+PermitRootLogin no
+PubkeyAuthentication yes
+PasswordAuthentication no
+KbdInteractiveAuthentication no
+AllowUsers {{ admin_user }}
+X11Forwarding no

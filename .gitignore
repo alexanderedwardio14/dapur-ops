@@ -1,0 +1,24 @@
+# Real inventory: contains server addresses. Only the example is committed.
+ansible/inventory/*
+!ansible/inventory/hosts.example.yml
+!ansible/inventory/group_vars/
+ansible/inventory/group_vars/*
+!ansible/inventory/group_vars/all.yml
+
+# Secrets and credentials
+*.pem
+*.key
+id_*
+*vault_pass*
+.env
+.env.*
+*kubeconfig*
+
+# Local tooling
+.venv/
+.ansible/
+__pycache__/
+*.retry
+*.log
+.DS_Store
+*.swp

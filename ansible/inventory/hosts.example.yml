@@ -1,0 +1,7 @@
+---
+# Copy this file to hosts.yml (ignored by git) and edit the copy.
+# 203.0.113.0/24 is reserved for documentation, so this address is not a real server.
+servers:
+  hosts:
+    dapur-01:
+      ansible_host: 203.0.113.10

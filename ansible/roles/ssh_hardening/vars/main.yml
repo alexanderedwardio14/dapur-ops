@@ -1,0 +1,5 @@
+---
+ssh_hardening_conf: /etc/ssh/sshd_config.d/00-dapur-ops.conf
+ssh_hardening_rollback_script: /usr/local/sbin/dapur-ssh-rollback
+ssh_hardening_rollback_unit: dapur-ssh-rollback
+ssh_hardening_rollback_seconds: 180

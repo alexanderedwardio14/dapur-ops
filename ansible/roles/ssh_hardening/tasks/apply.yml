@@ -1,0 +1,63 @@
+---
+# If any step here fails, or Ansible loses its connection, the timer is still
+# running on the server and puts the old settings back.
+- name: Install the rollback script
+  ansible.builtin.copy:
+    src: dapur-ssh-rollback
+    dest: "{{ ssh_hardening_rollback_script }}"
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Look for earlier settings from this role
+  ansible.builtin.stat:
+    path: "{{ ssh_hardening_conf }}"
+  register: ssh_hardening_previous
+
+- name: Back up the earlier settings
+  ansible.builtin.copy:
+    remote_src: true
+    src: "{{ ssh_hardening_conf }}"
+    dest: "{{ ssh_hardening_conf }}.rollback"
+    mode: preserve
+  when: ssh_hardening_previous.stat.exists
+
+- name: Start the rollback timer
+  ansible.builtin.command:
+    argv:
+      - systemd-run
+      - --collect
+      - --unit={{ ssh_hardening_rollback_unit }}
+      - --on-active={{ ssh_hardening_rollback_seconds }}
+      - --timer-property=AccuracySec=1s
+      - "{{ ssh_hardening_rollback_script }}"
+  changed_when: true
+
+- name: Write the SSH settings
+  ansible.builtin.template:
+    src: 00-dapur-ops.conf.j2
+    dest: "{{ ssh_hardening_conf }}"
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Check the complete sshd configuration
+  ansible.builtin.command: sshd -t
+  changed_when: false
+
+- name: Reload sshd now, while the timer is running
+  ansible.builtin.systemd_service:
+    name: ssh
+    state: reloaded
+
+- name: Prove that key login still works
+  ansible.builtin.include_tasks: verify_key_login.yml
+
+- name: Cancel the rollback
+  ansible.builtin.command: systemctl stop {{ ssh_hardening_rollback_unit }}.timer # noqa: command-instead-of-module
+  changed_when: true
+
+- name: Remove the backup
+  ansible.builtin.file:
+    path: "{{ ssh_hardening_conf }}.rollback"
+    state: absent

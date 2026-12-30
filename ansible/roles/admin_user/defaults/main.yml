@@ -1,0 +1,2 @@
+---
+admin_user_public_key: "{{ lookup('ansible.builtin.file', admin_public_key_file) | trim }}"

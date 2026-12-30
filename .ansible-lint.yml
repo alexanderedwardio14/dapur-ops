@@ -1,0 +1,6 @@
+---
+# "production" is ansible-lint's strictest profile.
+profile: production
+exclude_paths:
+  - .github/
+  - .venv/

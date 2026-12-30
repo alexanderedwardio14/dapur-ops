@@ -1,1 +1,151 @@
 # dapur-ops
+
+[![Lint](https://github.com/alexanderedwardio14/dapur-ops/actions/workflows/lint.yml/badge.svg)](https://github.com/alexanderedwardio14/dapur-ops/actions/workflows/lint.yml)
+
+A small, production-minded platform on one Ubuntu server, built in stages: from a fresh machine to a monitored
+Kubernetes cluster with tested database backups.
+
+*Dapur* is Indonesian for "kitchen". The playbooks are the recipes, K3s is the kitchen, and Grafana watches the oven.
+
+## Status
+
+| Part | What it covers | Status |
+| --- | --- | --- |
+| 1 | Ansible server setup and hardening | Built, tested in containers only |
+| 1 | YAML and Ansible linting in GitHub Actions | Built |
+| 2 | K3s | Planned |
+| 3 | Argo CD | Planned |
+| 4 | Prometheus and Grafana | Planned |
+| 5 | PostgreSQL backup and restore-test job | Planned |
+| 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
+
+**What was tested:** both playbooks ran against disposable Ubuntu 24.04 containers with systemd and SSH, including a
+second run that changed nothing and deliberate SSH failures.
+**What was not:** a real server or virtual machine, and Ubuntu 22.04 (accepted by the playbook, but untested).
+
+## What the playbooks do
+
+`bootstrap.yml` runs once with the account your provider gave you. It creates one regular user with sudo and installs
+your public key. It disables nothing.
+
+`site.yml` runs as that user, as often as you like:
+
+1. **base**: upgrades packages and enables automatic security updates.
+2. **firewall**: allows SSH, then denies other incoming traffic.
+3. **ssh_hardening**: turns off root login and password login, with the lockout protection below.
+
+### How SSH lockout is prevented
+
+1. `site.yml` logs in as the new user. If that user cannot log in, nothing runs.
+2. Before SSH is changed, a new connection that may use only the key must succeed, and sudo must work in it.
+3. A timer starts on the server. It restores the old SSH settings after three minutes unless it is cancelled.
+4. The new settings are checked and loaded, and the key-only login is tested again.
+5. Only a successful login cancels the timer.
+
+The reasons behind these and other choices are in [docs/decisions.md](docs/decisions.md).
+
+## Usage
+
+You need a fresh Ubuntu server you can reach over SSH, and a control machine with Linux, macOS or WSL and
+Python 3.12 or newer.
+
+**1. Install Ansible** on the control machine:
+
+```bash
+git clone https://github.com/alexanderedwardio14/dapur-ops.git
+cd dapur-ops/ansible
+python3 -m venv ../.venv
+source ../.venv/bin/activate
+pip install -r requirements.txt
+```
+
+**2. Create an SSH key**, if you do not have one. Set a passphrase, then load the key into your agent:
+
+```bash
+ssh-keygen -t ed25519
+ssh-add ~/.ssh/id_ed25519
+```
+
+**3. Describe your server.** Put its address in `hosts.yml`, which git ignores:
+
+```bash
+cp inventory/hosts.example.yml inventory/hosts.yml
+vi inventory/hosts.yml
+```
+
+The user is called `ops` by default. To change the name or the key path:
+
+```bash
+vi inventory/group_vars/all.yml
+```
+
+If your provider already created a regular user such as `ubuntu`, set `admin_user` to that name.
+
+**4. Log in once by hand** and compare the host key fingerprint with the one your provider shows. Ansible refuses
+unknown servers. Replace `SERVER_ADDRESS`:
+
+```bash
+ssh root@SERVER_ADDRESS
+```
+
+If this asks for a password, install your key first with `ssh-copy-id root@SERVER_ADDRESS`.
+
+**5. Create the user:**
+
+```bash
+ansible-playbook playbooks/bootstrap.yml
+```
+
+If the first account is not root, add `-e bootstrap_user=ubuntu`. If its sudo needs a password, also add
+`--ask-become-pass`.
+
+**6. Configure and harden the server.** Keep the SSH session from step 4 open until this succeeds:
+
+```bash
+ansible-playbook playbooks/site.yml
+```
+
+**7. Set a password for console recovery.** The new user has none, so your provider's web console could not log in if
+the network failed. SSH still accepts only the key:
+
+```bash
+ssh -t ops@SERVER_ADDRESS 'sudo passwd ops'
+```
+
+### If the SSH step fails
+
+Wait three minutes for the timer to restore the old settings, fix the cause, and run `site.yml` again.
+
+## Repository layout
+
+```text
+.github/workflows/lint.yml     Lint checks
+ansible/
+  inventory/                   Example inventory and shared settings
+  playbooks/                   bootstrap.yml and site.yml
+  roles/                       admin_user, base, firewall, ssh_hardening
+docs/decisions.md              Why it is built this way
+```
+
+Folders for the planned parts will be added together with working code.
+
+## Run the checks locally
+
+From the repository root, with the virtual environment active:
+
+```bash
+pip install -r requirements-dev.txt
+```
+
+```bash
+yamllint --strict .
+```
+
+```bash
+cd ansible && ansible-lint --offline --strict -c ../.ansible-lint.yml
+```
+
+## Secrets
+
+No passwords, keys or real addresses belong in this repository. The real inventory is ignored by git, and the example
+uses an address reserved for documentation.
