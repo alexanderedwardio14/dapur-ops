@@ -20,7 +20,11 @@
 
 - name: Wait for the node to be ready
   ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout={{ k3s_ready_timeout }}
+  register: k3s_node
   changed_when: false
+  until: k3s_node.rc == 0
+  retries: 3
+  delay: 20
 
 # "rollout status" counts running pods. The "Available" condition would not do:
 # these deployments allow one unavailable pod, so it is true with none running.
@@ -33,4 +37,8 @@
     - coredns
     - metrics-server
     - local-path-provisioner
+  register: k3s_rollout
   changed_when: false
+  until: k3s_rollout.rc == 0
+  retries: 3
+  delay: 20

@@ -1,0 +1,6 @@
+# Managed by Ansible (dapur-ops).
+---
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: argocd

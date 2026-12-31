@@ -3,8 +3,8 @@
   ansible.builtin.assert:
     that:
       - ansible_facts['architecture'] == 'x86_64'
-      - ansible_facts['memtotal_mb'] >= 1800
-    fail_msg: K3s needs an x86_64 server with at least 2 GB of memory here.
+      - ansible_facts['memtotal_mb'] >= 3500
+    fail_msg: K3s needs an x86_64 server with at least 4 GB of memory for all parts of this project.
     quiet: true
 
 # Pods talk to the Kubernetes API and the kubelet on the host. K3s currently lets

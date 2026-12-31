@@ -1,0 +1,88 @@
+---
+# A small page that proves the path from Git to the cluster works.
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: hello-page
+data:
+  index.html: |
+    <!doctype html>
+    <title>dapur-ops</title>
+    <h1>The kitchen is open</h1>
+    <p>Deployed from Git by Argo CD.</p>
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: hello
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: hello
+  template:
+    metadata:
+      labels:
+        app: hello
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 65534
+        runAsGroup: 65534
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37
+          command: [httpd, -f, -p, "8080", -h, /www]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+          resources:
+            requests:
+              cpu: 10m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: page
+              mountPath: /www
+      volumes:
+        - name: page
+          configMap:
+            name: hello-page
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: hello
+spec:
+  selector:
+    app: hello
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+# This app only answers requests. It may not open connections itself, not even
+# to the server it runs on.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: hello
+spec:
+  podSelector: {}
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - ports:
+        - port: http

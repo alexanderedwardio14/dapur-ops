@@ -1,0 +1,73 @@
+---
+- name: Create the Argo CD configuration directory
+  ansible.builtin.file:
+    path: /etc/dapur/argocd/install
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Download the Argo CD release
+  ansible.builtin.get_url:
+    url: "https://raw.githubusercontent.com/argoproj/argo-cd/{{ argocd_version }}/manifests/install.yaml"
+    checksum: "{{ argocd_checksum }}"
+    dest: /etc/dapur/argocd/install/install.yaml
+    owner: root
+    group: root
+    mode: "0644"
+    timeout: 60
+
+- name: Write the Argo CD settings
+  ansible.builtin.copy:
+    src: "{{ item.src }}"
+    dest: "/etc/dapur/argocd/{{ item.dest }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - src: namespace.yaml
+      dest: namespace.yaml
+    - src: kustomization.yaml
+      dest: install/kustomization.yaml
+
+- name: Write the application rules
+  ansible.builtin.template:
+    src: apps.yaml.j2
+    dest: /etc/dapur/argocd/apps.yaml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Install Argo CD
+  when: not ansible_check_mode
+  block:
+    - name: Create the namespace
+      ansible.builtin.include_tasks: apply.yml
+      vars:
+        argocd_source: --filename=/etc/dapur/argocd/namespace.yaml
+
+    - name: Apply the release
+      ansible.builtin.include_tasks: apply.yml
+      vars:
+        argocd_source: --kustomize=/etc/dapur/argocd/install
+
+    # "rollout status" counts running pods. See docs/decisions.md.
+    - name: Wait for Argo CD to run
+      ansible.builtin.command: >-
+        k3s kubectl --namespace argocd rollout status {{ item }} --timeout={{ argocd_ready_timeout }}
+      loop:
+        - deployment/argocd-redis
+        - deployment/argocd-repo-server
+        - deployment/argocd-server
+        - deployment/argocd-applicationset-controller
+        - statefulset/argocd-application-controller
+      register: argocd_rollout
+      changed_when: false
+      until: argocd_rollout.rc == 0
+      retries: 3
+      delay: 20
+
+    - name: Let Argo CD watch the repository
+      ansible.builtin.include_tasks: apply.yml
+      vars:
+        argocd_source: --filename=/etc/dapur/argocd/apps.yaml

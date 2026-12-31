@@ -142,6 +142,51 @@ limit, a NodePort was reachable from outside while ufw reported that incoming tr
 **Why:** Testing showed that waiting for `Available` passed while no pod was running. These components allow one
 unavailable pod out of one, so Kubernetes calls them available even at zero.
 
+## Ansible installs Argo CD, Argo CD installs the applications
+
+**Choice:** Ansible sets up the server, K3s and Argo CD. Everything in `kubernetes/apps/` is deployed by Argo CD.
+
+**Why:** Something has to install Argo CD before it can work, and Ansible already runs at that point. After that, Argo CD
+pulls changes from Git, so no CI system needs the cluster's credentials. It also undoes manual changes in the cluster.
+
+**Cost:** Two tools, with a boundary to remember. Upgrading Argo CD itself means running Ansible.
+
+## One folder per application
+
+**Choice:** An `ApplicationSet` creates one Argo CD application for each folder in `kubernetes/apps/`.
+
+**Why:** Adding an application means adding a folder. The repository address is set in one place, which helps with forks.
+
+**Cost:** Deleting a folder deletes the application and its data. The later database part needs extra protection.
+
+## Limits on what applications may do
+
+**Choice:** An Argo CD project allows only this repository, blocks the `argocd` and `kube-system` namespaces, and allows
+no cluster-wide objects except namespaces.
+
+**Why:** Argo CD has full control of the cluster. Without limits, anyone who can change this repository would have it too.
+
+**Cost:** Later parts must widen the list on purpose, for example for the monitoring definitions.
+
+## A smaller Argo CD
+
+**Choice:** Leave out Dex (single sign-on) and the notifications controller.
+
+**Why:** Neither is used, and each one costs memory and needs updates.
+
+## Argo CD starts from stored images
+
+**Choice:** Change `imagePullPolicy` from `Always` to `IfNotPresent`.
+
+**Why:** The official release asks the registry every time a pod starts, so Argo CD could not restart while the registry
+is down. Testing without registry access showed this. The version is pinned, so the stored image is the right one.
+
+## The web interface stays private
+
+**Choice:** Argo CD is reached through an SSH tunnel.
+
+**Why:** Its admin account controls the cluster, so it should not have a public login page.
+
 ## What the lint checks do and do not prove
 
 **Choice:** yamllint, a syntax check, and ansible-lint with its strictest profile, `production`.

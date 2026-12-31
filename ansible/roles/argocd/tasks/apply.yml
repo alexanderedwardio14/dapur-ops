@@ -1,0 +1,21 @@
+---
+# "kubectl diff" returns 0 for no difference, 1 for a difference and more for an error.
+# Server-side apply is needed because one Argo CD definition is too big for the normal kind.
+# A small server can be too busy to answer in time, so both steps are retried.
+- name: Compare with the cluster
+  ansible.builtin.command: k3s kubectl diff --server-side --force-conflicts {{ argocd_source }}
+  register: argocd_diff
+  changed_when: argocd_diff.rc == 1
+  failed_when: argocd_diff.rc > 1
+  until: argocd_diff.rc <= 1
+  retries: 5
+  delay: 20
+
+- name: Apply the difference
+  ansible.builtin.command: k3s kubectl apply --server-side --force-conflicts {{ argocd_source }}
+  register: argocd_apply
+  changed_when: true
+  until: argocd_apply.rc == 0
+  retries: 5
+  delay: 20
+  when: argocd_diff.rc == 1

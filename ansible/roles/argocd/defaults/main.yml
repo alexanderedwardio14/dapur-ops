@@ -1,0 +1,11 @@
+---
+# To upgrade, change both values together. The checksum is the SHA-256 of
+# manifests/install.yaml at that release tag.
+argocd_version: v3.6.7
+argocd_checksum: sha256:d66136c93d0bb5af563e5dc784dfdf1276e13a2e2dbcd559454c84ebebcfbb04
+
+# The repository Argo CD watches. Argo CD must be able to read it without a login.
+argocd_repo_url: https://github.com/alexanderedwardio14/dapur-ops.git
+argocd_repo_branch: main
+
+argocd_ready_timeout: 900s
