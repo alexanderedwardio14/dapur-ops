@@ -63,6 +63,8 @@ ssh-keyscan "$address" >>~/.ssh/known_hosts 2>/dev/null
 mkdir "$work/git"
 git clone -q --bare "$repo" "$work/git/dapur-ops.git"
 git -C "$work/git/dapur-ops.git" branch -f "$branch" "$(git -C "$repo" rev-parse HEAD)"
+# Argo CD cannot read a repository whose default branch does not exist.
+git -C "$work/git/dapur-ops.git" symbolic-ref HEAD "refs/heads/$branch"
 git clone -q --branch "$branch" "$work/git/dapur-ops.git" "$work/checkout"
 git -C "$work/checkout" config user.name test
 git -C "$work/checkout" config user.email test@example.invalid
