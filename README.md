@@ -13,7 +13,7 @@ Kubernetes cluster with tested database backups.
 | --- | --- | --- |
 | 1 | Ansible server setup and hardening | Built, tested on local virtual machines |
 | 1 | YAML and Ansible linting in GitHub Actions | Built |
-| 2 | K3s | Planned |
+| 2 | K3s, installed and checked by the same playbook | Built, tested on local virtual machines |
 | 3 | Argo CD | Planned |
 | 4 | Prometheus and Grafana | Planned |
 | 5 | PostgreSQL backup and restore-test job | Planned |
@@ -22,7 +22,10 @@ Kubernetes cluster with tested database backups.
 **What was tested:** both playbooks ran on disposable virtual machines made from the official Ubuntu 22.04 and 24.04
 cloud images. A second run of `site.yml` changed nothing, and the hardening held after a reboot. With deliberately
 broken SSH settings, the server restored access by itself. That test used a shorter timer of 75 seconds.
-**What was not:** a server at a hosting provider, and Ubuntu releases newer than 24.04, which the playbook accepts.
+K3s was then installed on the same machines. A second run changed nothing. A small test app had working DNS, network
+access and storage, and kept its data after a reboot. From outside, only SSH was reachable.
+**What was not:** a server at a hosting provider, downloading container images from Docker Hub during the K3s install
+(they were loaded in advance), upgrading K3s, and Ubuntu releases newer than 24.04, which the playbook accepts.
 
 ## What the playbooks do
 
@@ -34,6 +37,7 @@ your public key. It disables nothing.
 1. **base**: upgrades packages and enables automatic security updates.
 2. **firewall**: allows SSH, then denies other incoming traffic.
 3. **ssh_hardening**: turns off root login and password login, with the lockout protection below.
+4. **k3s**: installs a pinned K3s release and waits until its system components run.
 
 ### How SSH lockout is prevented
 
@@ -43,11 +47,16 @@ your public key. It disables nothing.
 4. The new settings are checked and loaded, and the key-only login is tested again.
 5. Only a successful login cancels the timer.
 
+### What K3s exposes
+
+Nothing. The Kubernetes API is not opened in the firewall, the built-in ingress and load balancer are off, and NodePorts
+listen only on the server itself. Public access will be added on purpose in a later part.
+
 The reasons behind these and other choices are in [docs/decisions.md](docs/decisions.md).
 
 ## Usage
 
-You need a fresh Ubuntu server you can reach over SSH, and a control machine with Linux, macOS or WSL and
+You need a fresh x86_64 Ubuntu server with at least 2 CPU cores and 2 GB of memory that you can reach over SSH, and a control machine with Linux, macOS or WSL and
 Python 3.12 or newer.
 
 **1. Install Ansible** on the control machine:
@@ -113,6 +122,21 @@ the network failed. SSH still accepts only the key:
 ssh -t ops@SERVER_ADDRESS 'sudo passwd ops'
 ```
 
+**8. Look at the cluster.** `kubectl` runs on the server and needs sudo, because the admin credentials are readable only
+by root:
+
+```bash
+ssh ops@SERVER_ADDRESS 'sudo kubectl get nodes,pods --all-namespaces'
+```
+
+### Upgrading K3s
+
+Change the version and the checksum together, moving one minor version at a time, then run `site.yml` again:
+
+```bash
+vi roles/k3s/defaults/main.yml
+```
+
 ### If the SSH step fails
 
 Wait three minutes for the timer to restore the old settings, fix the cause, and run `site.yml` again.
@@ -124,7 +148,7 @@ Wait three minutes for the timer to restore the old settings, fix the cause, and
 ansible/
   inventory/                   Example inventory and shared settings
   playbooks/                   bootstrap.yml and site.yml
-  roles/                       admin_user, base, firewall, ssh_hardening
+  roles/                       admin_user, base, firewall, ssh_hardening, k3s
 docs/decisions.md              Why it is built this way
 ```
 

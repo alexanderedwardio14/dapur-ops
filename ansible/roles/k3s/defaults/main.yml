@@ -1,0 +1,10 @@
+---
+# To upgrade, change both values together. Move one minor version at a time.
+# The checksum is the "k3s" line of sha256sum-amd64.txt on the release page.
+k3s_version: v1.36.8+k3s1
+k3s_checksum: sha256:6f549a6b19f92a3626de9490ac63ae5286504e42de05aca58de85a7d95ac0ae8
+
+k3s_ready_timeout: 600s
+
+# Pod addresses. This cannot be changed after the first install.
+k3s_pod_cidr: 10.42.0.0/16
