@@ -1,5 +1,5 @@
 # shellcheck shell=bash disable=SC2154
-# Sourced by integration.sh.
+# Sourced by integration.sh, after 10-monitoring.sh, whose Grafana connection it uses.
 step "Database backup and restore test"
 sql() { kubectl --namespace database exec deploy/postgres -c postgres -- psql -U app -d app -AtXc "$1"; }
 job_is() { [ "$(kubectl --namespace database get job "$1" -o "jsonpath={.status.conditions[?(@.type==\"$2\")].status}")" = True ]; }
