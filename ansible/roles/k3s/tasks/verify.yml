@@ -1,0 +1,32 @@
+---
+# "kubectl wait" gives up at once if the API does not answer, so retry that first.
+- name: Wait for the Kubernetes API
+  ansible.builtin.command: k3s kubectl get --raw /readyz
+  register: k3s_api
+  changed_when: false
+  until: k3s_api.rc == 0
+  retries: 30
+  delay: 10
+
+- name: Wait for the system components to exist
+  ansible.builtin.command: >-
+    k3s kubectl --namespace kube-system wait --for=create --timeout={{ k3s_ready_timeout }}
+    deployment/coredns deployment/metrics-server deployment/local-path-provisioner
+  changed_when: false
+
+- name: Wait for the node to be ready
+  ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout={{ k3s_ready_timeout }}
+  changed_when: false
+
+# "rollout status" counts running pods. The "Available" condition would not do:
+# these deployments allow one unavailable pod, so it is true with none running.
+# CoreDNS needs the API and metrics-server needs the kubelet, so this also
+# proves that pods can reach the server through the firewall.
+- name: Wait for the system components to run
+  ansible.builtin.command: >-
+    k3s kubectl --namespace kube-system rollout status deployment/{{ item }} --timeout={{ k3s_ready_timeout }}
+  loop:
+    - coredns
+    - metrics-server
+    - local-path-provisioner
+  changed_when: false

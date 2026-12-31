@@ -1,0 +1,17 @@
+# {{ ansible_managed }}
+cluster-cidr: {{ k3s_pod_cidr }}
+
+# Encrypt Kubernetes Secrets in the cluster database.
+secrets-encryption: true
+
+# Only root can read the admin credentials. Use "sudo kubectl".
+write-kubeconfig-mode: "0600"
+
+# Nothing is published to the internet yet, so the parts that do that stay off.
+disable:
+  - traefik
+  - servicelb
+
+# NodePort traffic bypasses ufw. Keep those ports on the server itself.
+kube-proxy-arg:
+  - nodeport-addresses=127.0.0.0/8

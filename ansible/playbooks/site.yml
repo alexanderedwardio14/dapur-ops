@@ -16,3 +16,4 @@
     - role: base
     - role: firewall
     - role: ssh_hardening
+    - role: k3s

@@ -54,7 +54,7 @@ short-lived SSH certificates.
 **Why:** The order avoids blocking ourselves. Reading the real port also works when SSH does not use port 22.
 ufw is Ubuntu's standard tool and easy to read.
 
-**Cost:** K3s needs extra rules for its pod and service networks. They will come with K3s in part 2.
+**Cost:** K3s needs an extra rule and can bypass ufw for published ports. See the K3s entries below.
 
 ## SSH stays on its current port
 
@@ -81,6 +81,61 @@ systemd socket, which adds another way to get locked out.
 code, but a commit cannot. The full `ansible` package bundles its collections, so one pin covers them all.
 
 **Cost:** Updates must be made on purpose.
+
+## K3s instead of full Kubernetes
+
+**Why:** K3s is a certified Kubernetes distribution in one binary, with a small database and storage included. It fits one
+small server, and the Kubernetes skills carry over.
+
+**Cost:** One server is a single point of failure. If it is down, everything is down.
+
+## K3s from a pinned, verified release
+
+**Choice:** Ansible downloads one exact release and compares it with a checksum stored in this repository. The systemd
+service is a file here too.
+
+**Why:** The usual `curl | sh` installer runs whatever script the site serves that day, as root. Here, every change shows
+up in a Git diff. The version comes from the previous minor release line because it has had more patch releases than the
+newest one.
+
+**Cost:** Upgrades are manual, and there is no uninstall script. Rebuilding the server is the clean way back.
+
+## The Kubernetes API stays closed
+
+**Choice:** No firewall rule for port 6443. `kubectl` runs over SSH with sudo.
+
+**Why:** The admin credentials give full control of the cluster. SSH is already protected, so it is the only way in.
+
+## One narrow firewall rule for pods
+
+**Choice:** Allow traffic from the pod network only when it arrives on `cni0`, the bridge K3s creates for pods.
+
+**Why:** Pods must reach the Kubernetes API and the kubelet on the server, which the default deny would block. Tying the
+rule to the bridge means outside traffic with a forged pod address does not match it.
+
+## Ingress and load balancer off, NodePorts local
+
+**Choice:** Disable Traefik and ServiceLB, and limit NodePorts to `127.0.0.0/8`.
+
+**Why:** Kubernetes forwards published ports before ufw's incoming rules see them. A service could therefore be public
+even though `ufw status` says incoming traffic is denied.
+
+**Cost:** There is no public access yet. A pod that asks for a `hostPort` could still bypass ufw.
+
+## Encrypted Kubernetes Secrets
+
+**Choice:** Turn on `secrets-encryption` from the first install.
+
+**Why:** By default, Secrets are only base64-encoded in the database. Encryption protects a copied database file.
+
+**Cost:** The key is on the same server, so this does not stop someone who has root.
+
+## Check running pods, not the "Available" condition
+
+**Choice:** The playbook waits with `kubectl rollout status`.
+
+**Why:** Testing showed that waiting for `Available` passed while no pod was running. These components allow one
+unavailable pod out of one, so Kubernetes calls them available even at zero.
 
 ## What the lint checks do and do not prove
 
