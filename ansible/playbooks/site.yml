@@ -17,5 +17,6 @@
     - role: firewall
     - role: ssh_hardening
     - role: k3s
+    - role: database_secret
     - role: argocd
     - role: monitoring_host

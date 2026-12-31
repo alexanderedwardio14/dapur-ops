@@ -16,7 +16,7 @@ Kubernetes cluster with tested database backups.
 | 2 | K3s, installed and checked by the same playbook | Built, tested on local virtual machines |
 | 3 | Argo CD, deploying the applications in this repository | Built, tested on a local Ubuntu 22.04 virtual machine |
 | 4 | Prometheus and Grafana, deployed by Argo CD | In progress, not yet tested on a server |
-| 5 | PostgreSQL backup and restore-test job | Planned |
+| 5 | PostgreSQL with a nightly backup that is restored as a test | In progress, not yet tested on a server |
 | 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
 
 **What was tested:** both playbooks ran on disposable virtual machines made from the official Ubuntu 22.04 and 24.04
@@ -40,10 +40,12 @@ your public key. It disables nothing.
 2. **firewall**: allows SSH, then denies other incoming traffic.
 3. **ssh_hardening**: turns off root login and password login, with the lockout protection below.
 4. **k3s**: installs a pinned K3s release and waits until its system components run.
-5. **argocd**: installs a pinned Argo CD release and points it at this repository.
-6. **monitoring_host**: installs the server metrics exporter and gives Prometheus read access to the node.
+5. **database_secret**: creates a random database password on the server, once. It never leaves the cluster.
+6. **argocd**: installs a pinned Argo CD release and points it at this repository.
+7. **monitoring_host**: installs the server metrics exporter and gives Prometheus read access to the node.
 
-Argo CD then deploys Prometheus and Grafana from `kubernetes/apps/monitoring/`.
+Argo CD then deploys Prometheus and Grafana from `kubernetes/apps/monitoring/`, and PostgreSQL with its backup job from
+`kubernetes/apps/database/`.
 
 ### How SSH lockout is prevented
 
@@ -165,10 +167,39 @@ Alerts appear on the dashboard only. Nobody gets a message yet; that needs Alert
 
 To change a dashboard or an alert, edit the files in `kubernetes/apps/monitoring/` and merge them to `main`.
 
+### Backing up and restoring the database
+
+Every night at 02:17 UTC a job dumps the database, restores the dump into an empty throwaway database and checks the
+result. Only then does the file count as a backup. Verified backups are kept for seven days. If none succeeds for 26
+hours, an alert appears in Grafana. On a new server that alert is active until the first backup, so make one now:
+
+```bash
+ssh ops@SERVER_ADDRESS 'sudo kubectl -n database create job first-backup --from=cronjob/postgres-backup'
+```
+
+**The backups are on the same server as the database.** They help against deleted data, not against losing the server.
+
+To restore, list the backups first:
+
+```bash
+ssh ops@SERVER_ADDRESS 'sudo kubectl -n database exec deploy/postgres -c postgres -- ls -l /backups'
+```
+
+This puts every table in the backup back to that moment, so **newer changes in those tables are lost**. If anything
+fails, nothing is changed. Replace `latest.dump` to use an older backup:
+
+```bash
+ssh ops@SERVER_ADDRESS 'sudo kubectl -n database exec deploy/postgres -c postgres -- pg_restore -U app -d app --clean --if-exists --single-transaction /backups/latest.dump'
+```
+
 ### Adding an application
 
 Create a folder in `kubernetes/apps/` with Kubernetes manifests and merge it to `main`. Argo CD deploys it into a
-namespace with the folder's name. Pods that ask for risky rights, such as privileged mode, are refused. Deleting the folder deletes the application **and its data**. `hello` is a small example.
+namespace with the folder's name. Pods that ask for risky rights, such as
+privileged mode, are refused. `hello` is a small example.
+
+Deleting the folder deletes the application **and its data**. Only volumes marked `Prune=false,Delete=false` stay: the
+ones for the database, its backups and Prometheus.
 
 Argo CD reads this repository without a login, so the repository must be public. For a fork, set `argocd_repo_url`:
 
@@ -206,8 +237,10 @@ Wait three minutes for the timer to restore the old settings, fix the cause, and
 ansible/
   inventory/                   Example inventory and shared settings
   playbooks/                   bootstrap.yml and site.yml
-  roles/                       admin_user, base, firewall, ssh_hardening, k3s, argocd, monitoring_host
-kubernetes/apps/                One folder per application, deployed by Argo CD
+  roles/                       admin_user, base, firewall, ssh_hardening, k3s, database_secret,
+                               argocd, monitoring_host
+kubernetes/apps/               One folder per application, deployed by Argo CD
+tests/                         Sets up a whole disposable server and checks it
 docs/decisions.md              Why it is built this way
 ```
 

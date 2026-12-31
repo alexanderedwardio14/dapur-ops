@@ -235,6 +235,39 @@ it takes SSH access and sudo, and a network policy keeps other pods away.
 
 **Cost:** If the server is down, so is its monitoring. Only something outside the server could notice that.
 
+## A backup only counts after it has been restored
+
+**Choice:** Every night one job dumps PostgreSQL, restores the dump into an empty throwaway database and looks for a mark
+that it wrote just before the dump. Only then does the file get its final name.
+
+**Why:** Many teams find out that their backups are broken on the day they need them. The mark proves that the data is
+from this run. Old backups are deleted only after a newer one has passed.
+
+**Cost:** The restore needs extra time, memory and disk every night. It proves that the dump can be restored, not that
+every value in it is right.
+
+## The backup reports success, and silence raises the alarm
+
+**Choice:** Prometheus reads the time of the last verified backup and warns when it is older than 26 hours.
+
+**Why:** A job that never starts cannot report its own failure. The age of the last success covers every kind of failure.
+
+## The database password is made on the server
+
+**Choice:** Ansible creates a random password directly in the cluster, once. It is never shown or copied.
+
+**Why:** Nothing secret can end up in Git. K3s stores it encrypted.
+
+**Cost:** A rebuilt server gets a new password. That is fine: backups do not depend on it.
+
+## Backups are still on the same server
+
+**Choice:** Keep seven days on a separate volume of the same disk for now.
+
+**Why:** It covers the most common accident, deleted or changed data, without needing a paid account.
+
+**Cost:** It does not cover losing the server. A copy somewhere else is the most important next step.
+
 ## What the lint checks do and do not prove
 
 **Choice:** yamllint, a syntax check, and ansible-lint with its strictest profile, `production`.
