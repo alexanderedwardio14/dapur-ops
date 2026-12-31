@@ -34,3 +34,10 @@ groups:
         for: 15m
         annotations:
           summary: "Application {{ $labels.name }} is unhealthy or differs from Git"
+
+      # The backup runs once a day.
+      - alert: BackupTooOld
+        expr: time() - dapur_backup_last_verified_timestamp_seconds > 26 * 3600
+        for: 15m
+        annotations:
+          summary: "No verified database backup in the last 26 hours"

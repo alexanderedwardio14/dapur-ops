@@ -52,3 +52,9 @@ scrape_configs:
       - source_labels: [__name__]
         regex: argocd_app_info
         action: keep
+
+  # Time and size of the last backup that was restored successfully.
+  - job_name: backup
+    fallback_scrape_protocol: PrometheusText0.0.4
+    static_configs:
+      - targets: [backup-status.database.svc:80]

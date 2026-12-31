@@ -1,0 +1,44 @@
+---
+# The password is made on the server and stored only in the cluster. It never
+# passes through Git, the control machine or Ansible's output.
+- name: Create the configuration directory
+  ansible.builtin.file:
+    path: /etc/dapur
+    state: directory
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Write the database namespace
+  ansible.builtin.copy:
+    src: namespace.yaml
+    dest: /etc/dapur/database-namespace.yaml
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Create the database namespace
+  ansible.builtin.include_role:
+    name: argocd
+    tasks_from: apply.yml
+  vars:
+    argocd_source: --filename=/etc/dapur/database-namespace.yaml
+  when: not ansible_check_mode
+
+- name: Look for an existing database password
+  ansible.builtin.command: k3s kubectl --namespace database get secret postgres --ignore-not-found --output=name
+  register: database_secret_existing
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Create a random database password
+  ansible.builtin.shell:
+    cmd: >-
+      set -o pipefail;
+      openssl rand -hex 32 | tr -d '\n' |
+      k3s kubectl --namespace database create secret generic postgres --from-file=password=/dev/stdin
+    executable: /bin/bash
+  changed_when: true
+  when:
+    - not ansible_check_mode
+    - not database_secret_existing.stdout

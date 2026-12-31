@@ -1,0 +1,8 @@
+---
+# Managed by Ansible (dapur-ops). Argo CD sets the same label.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: database
+  labels:
+    pod-security.kubernetes.io/enforce: restricted

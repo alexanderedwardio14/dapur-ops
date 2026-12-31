@@ -1,0 +1,249 @@
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: postgres-backups
+  annotations:
+    argocd.argoproj.io/sync-options: Prune=false,Delete=false
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 5Gi
+---
+# Holds one small file with the time and size of the last verified backup.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: backup-status
+spec:
+  accessModes: [ReadWriteOnce]
+  resources:
+    requests:
+      storage: 10Mi
+---
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: postgres-backup
+spec:
+  schedule: "17 2 * * *"
+  timeZone: Etc/UTC
+  concurrencyPolicy: Forbid
+  # Still run if the server was down at the planned time, up to six hours later.
+  startingDeadlineSeconds: 21600
+  successfulJobsHistoryLimit: 3
+  failedJobsHistoryLimit: 3
+  jobTemplate:
+    spec:
+      backoffLimit: 2
+      activeDeadlineSeconds: 3600
+      template:
+        metadata:
+          labels:
+            app: postgres-backup
+        spec:
+          restartPolicy: Never
+          automountServiceAccountToken: false
+          securityContext:
+            runAsNonRoot: true
+            runAsUser: 70
+            runAsGroup: 70
+            fsGroup: 70
+            seccompProfile:
+              type: RuntimeDefault
+          initContainers:
+            - name: backup
+              image: docker.io/library/postgres:18.7-alpine
+              command: [sh, /scripts/backup.sh]
+              env:
+                - name: PGHOST
+                  value: postgres
+                - name: PGUSER
+                  value: app
+                - name: PGDATABASE
+                  value: app
+                - name: PGPASSWORD
+                  valueFrom:
+                    secretKeyRef:
+                      name: postgres
+                      key: password
+              resources: &resources
+                requests:
+                  cpu: 50m
+                  memory: 64Mi
+                limits:
+                  memory: 384Mi
+              securityContext: &locked-down
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                capabilities:
+                  drop: [ALL]
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                - name: backups
+                  mountPath: /backups
+                - name: work
+                  mountPath: /work
+          containers:
+            # Does not get the password of the real database.
+            - name: restore-test
+              image: docker.io/library/postgres:18.7-alpine
+              command: [sh, /scripts/restore-test.sh]
+              resources: *resources
+              securityContext: *locked-down
+              volumeMounts:
+                - name: scripts
+                  mountPath: /scripts
+                - name: backups
+                  mountPath: /backups
+                - name: status
+                  mountPath: /status
+                - name: work
+                  mountPath: /work
+                - name: tmp
+                  mountPath: /tmp
+          volumes:
+            - name: scripts
+              configMap:
+                name: backup-scripts
+            - name: backups
+              persistentVolumeClaim:
+                claimName: postgres-backups
+            - name: status
+              persistentVolumeClaim:
+                claimName: backup-status
+            - name: work
+              emptyDir: {}
+            - name: tmp
+              emptyDir: {}
+---
+# Shows the status file to Prometheus. It cannot see the backups themselves.
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: backup-status
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: backup-status
+  template:
+    metadata:
+      labels:
+        app: backup-status
+    spec:
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+        seccompProfile:
+          type: RuntimeDefault
+      initContainers:
+        # Until the first backup, report 0. The "backup too old" alert then fires,
+        # which is right: there is no backup yet.
+        - name: first-status
+          image: docker.io/library/busybox:1.37
+          command:
+            - sh
+            - -c
+            - '[ -f /status/metrics ] || echo "dapur_backup_last_verified_timestamp_seconds 0" > /status/metrics'
+          securityContext: &small-locked-down
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: [ALL]
+          volumeMounts:
+            - name: status
+              mountPath: /status
+      containers:
+        - name: web
+          image: docker.io/library/busybox:1.37
+          command: [httpd, -f, -p, "8080", -h, /status]
+          ports:
+            - name: http
+              containerPort: 8080
+          readinessProbe:
+            httpGet:
+              path: /metrics
+              port: http
+          resources:
+            requests:
+              cpu: 5m
+              memory: 8Mi
+            limits:
+              memory: 32Mi
+          securityContext: *small-locked-down
+          volumeMounts:
+            - name: status
+              mountPath: /status
+              readOnly: true
+      volumes:
+        - name: status
+          persistentVolumeClaim:
+            claimName: backup-status
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: backup-status
+spec:
+  selector:
+    app: backup-status
+  ports:
+    - name: http
+      port: 80
+      targetPort: http
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: backup-status
+spec:
+  podSelector:
+    matchLabels:
+      app: backup-status
+  policyTypes: [Ingress, Egress]
+  ingress:
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: monitoring
+          podSelector:
+            matchLabels:
+              app: prometheus
+      ports:
+        - port: http
+---
+# The job may look up names and reach the database, nothing else.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: postgres-backup
+spec:
+  podSelector:
+    matchLabels:
+      app: postgres-backup
+  policyTypes: [Ingress, Egress]
+  egress:
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+          podSelector:
+            matchLabels:
+              k8s-app: kube-dns
+      ports:
+        - port: 53
+          protocol: UDP
+        - port: 53
+          protocol: TCP
+    - to:
+        - podSelector:
+            matchLabels:
+              app: postgres
+      ports:
+        - port: postgres
