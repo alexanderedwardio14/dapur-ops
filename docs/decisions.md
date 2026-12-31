@@ -187,6 +187,54 @@ is down. Testing without registry access showed this. The version is pinned, so 
 
 **Why:** Its admin account controls the cluster, so it should not have a public login page.
 
+## Plain manifests instead of the big monitoring chart
+
+**Choice:** Prometheus and Grafana as a few readable files, not the `kube-prometheus-stack` Helm chart.
+
+**Why:** The chart is the usual choice for larger clusters. It also brings an operator, many cluster-wide definitions and
+hundreds of rules. For one 4 GB server, a small setup is lighter and every line can be explained.
+
+**Cost:** Fewer ready-made dashboards and alerts, and no per-pod details from kube-state-metrics.
+
+## Ansible gives Prometheus its access rights
+
+**Choice:** The one cluster-wide role comes from Ansible. It allows finding the node and reading its metrics, nothing more.
+
+**Why:** Letting Argo CD create cluster-wide roles would let anyone who can change this repository become cluster admin.
+
+## The metrics exporter runs on the server, not in a pod
+
+**Choice:** Install Ubuntu's `prometheus-node-exporter` package.
+
+**Why:** As a pod it would need access to the server's own files and network. As a package, every application namespace
+can refuse such pods, and Ubuntu keeps it updated.
+
+## Risky pods are refused
+
+**Choice:** Namespaces that Argo CD creates enforce the `restricted` Pod Security Standard.
+
+**Why:** A privileged pod can take over the server, which would get around all the other limits.
+
+**Cost:** Some ready-made applications will not run unchanged. It is also a safety net, not a wall: an application may
+bring its own namespace definition with weaker labels, so changes still need a review.
+
+## Grafana has no login
+
+**Choice:** Everyone who can open Grafana sees it read-only. There is no admin account.
+
+**Why:** Its dashboards come from Git, so nobody needs to edit them, and there is no password to store or leak. Opening
+it takes SSH access and sudo, and a network policy keeps other pods away.
+
+**Cost:** Not suitable for a public address or for several people with different rights.
+
+## Monitoring data is limited and protected
+
+**Choice:** Prometheus keeps 15 days or 5 GB, whichever comes first. Its volume is not deleted when it leaves Git.
+
+**Why:** The storage that K3s includes does not enforce volume sizes, so a growing database could fill the whole disk.
+
+**Cost:** If the server is down, so is its monitoring. Only something outside the server could notice that.
+
 ## What the lint checks do and do not prove
 
 **Choice:** yamllint, a syntax check, and ansible-lint with its strictest profile, `production`.
