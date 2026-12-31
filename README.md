@@ -14,7 +14,7 @@ Kubernetes cluster with tested database backups.
 | 1 | Ansible server setup and hardening | Built, tested on local virtual machines |
 | 1 | YAML and Ansible linting in GitHub Actions | Built |
 | 2 | K3s, installed and checked by the same playbook | Built, tested on local virtual machines |
-| 3 | Argo CD | Planned |
+| 3 | Argo CD, deploying the applications in this repository | In progress, not yet tested on a server |
 | 4 | Prometheus and Grafana | Planned |
 | 5 | PostgreSQL backup and restore-test job | Planned |
 | 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
@@ -38,6 +38,7 @@ your public key. It disables nothing.
 2. **firewall**: allows SSH, then denies other incoming traffic.
 3. **ssh_hardening**: turns off root login and password login, with the lockout protection below.
 4. **k3s**: installs a pinned K3s release and waits until its system components run.
+5. **argocd**: installs a pinned Argo CD release and points it at this repository.
 
 ### How SSH lockout is prevented
 
@@ -56,7 +57,7 @@ The reasons behind these and other choices are in [docs/decisions.md](docs/decis
 
 ## Usage
 
-You need a fresh x86_64 Ubuntu server with at least 2 CPU cores and 2 GB of memory that you can reach over SSH, and a control machine with Linux, macOS or WSL and
+You need a fresh x86_64 Ubuntu server with at least 2 CPU cores and 4 GB of memory that you can reach over SSH, and a control machine with Linux, macOS or WSL and
 Python 3.12 or newer.
 
 **1. Install Ansible** on the control machine:
@@ -129,6 +130,36 @@ by root:
 ssh ops@SERVER_ADDRESS 'sudo kubectl get nodes,pods --all-namespaces'
 ```
 
+**9. Open Argo CD.** Read the generated admin password:
+
+```bash
+ssh ops@SERVER_ADDRESS 'sudo kubectl -n argocd get secret argocd-initial-admin-secret -o go-template="{{.data.password | base64decode}}"'
+```
+
+Keep this tunnel open, then visit <https://localhost:8080> and log in as `admin`. The browser warns about the
+certificate because Argo CD made it itself:
+
+```bash
+ssh -L 8080:localhost:8080 ops@SERVER_ADDRESS 'sudo kubectl -n argocd port-forward service/argocd-server 8080:443'
+```
+
+Change the password under *User Info*, then delete the generated one:
+
+```bash
+ssh ops@SERVER_ADDRESS 'sudo kubectl -n argocd delete secret argocd-initial-admin-secret'
+```
+
+### Adding an application
+
+Create a folder in `kubernetes/apps/` with Kubernetes manifests and merge it to `main`. Argo CD deploys it into a
+namespace with the folder's name. Deleting the folder deletes the application **and its data**. `hello` is a small example.
+
+Argo CD reads this repository without a login, so the repository must be public. For a fork, set `argocd_repo_url`:
+
+```bash
+vi roles/argocd/defaults/main.yml
+```
+
 ### Upgrading K3s
 
 Change the version and the checksum together, moving one minor version at a time, then run `site.yml` again:
@@ -148,7 +179,8 @@ Wait three minutes for the timer to restore the old settings, fix the cause, and
 ansible/
   inventory/                   Example inventory and shared settings
   playbooks/                   bootstrap.yml and site.yml
-  roles/                       admin_user, base, firewall, ssh_hardening, k3s
+  roles/                       admin_user, base, firewall, ssh_hardening, k3s, argocd
+kubernetes/apps/                One folder per application, deployed by Argo CD
 docs/decisions.md              Why it is built this way
 ```
 

@@ -1,0 +1,58 @@
+# {{ ansible_managed }}
+# What applications from Git may do: come only from this repository, and stay
+# out of the namespaces that run the cluster and Argo CD itself.
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: dapur
+  namespace: argocd
+spec:
+  description: Applications from the dapur-ops repository
+  sourceRepos:
+    - {{ argocd_repo_url }}
+  destinations:
+    - server: https://kubernetes.default.svc
+      namespace: "!kube-system"
+    - server: https://kubernetes.default.svc
+      namespace: "!argocd"
+    - server: https://kubernetes.default.svc
+      namespace: "*"
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+---
+# One application per folder in kubernetes/apps. The folder name is also the
+# name of the application and its namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: apps
+  namespace: argocd
+spec:
+  goTemplate: true
+  goTemplateOptions: ["missingkey=error"]
+  generators:
+    - git:
+        repoURL: {{ argocd_repo_url }}
+        revision: {{ argocd_repo_branch }}
+        directories:
+          - path: kubernetes/apps/*
+  template:
+    metadata:
+      name: "{{ '{{ .path.basename }}' }}"
+    spec:
+      project: dapur
+      source:
+        repoURL: {{ argocd_repo_url }}
+        targetRevision: {{ argocd_repo_branch }}
+        path: "{{ '{{ .path.path }}' }}"
+      destination:
+        server: https://kubernetes.default.svc
+        namespace: "{{ '{{ .path.basename }}' }}"
+      syncPolicy:
+        automated:
+          # Remove what was removed from Git, and undo manual changes.
+          prune: true
+          selfHeal: true
+        syncOptions:
+          - CreateNamespace=true

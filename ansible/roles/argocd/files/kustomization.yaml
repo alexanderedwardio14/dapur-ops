@@ -1,0 +1,23 @@
+# Managed by Ansible (dapur-ops).
+# The official release, minus two components that are not used here.
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: argocd
+resources:
+  - install.yaml
+patches:
+  # Single sign-on. The built-in admin account is enough for one person.
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-dex-server
+  # Messages to Slack, email and similar.
+  - patch: |-
+      $patch: delete
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: argocd-notifications-controller

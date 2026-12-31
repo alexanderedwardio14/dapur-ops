@@ -17,3 +17,4 @@
     - role: firewall
     - role: ssh_hardening
     - role: k3s
+    - role: argocd
