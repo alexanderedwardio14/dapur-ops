@@ -25,7 +25,7 @@
 # "rollout status" counts running pods. The "Available" condition would not do:
 # these deployments allow one unavailable pod, so it is true with none running.
 # CoreDNS needs the API and metrics-server needs the kubelet, so this also
-# proves that pods can reach the server through the firewall.
+# proves that pods can reach the server.
 - name: Wait for the system components to run
   ansible.builtin.command: >-
     k3s kubectl --namespace kube-system rollout status deployment/{{ item }} --timeout={{ k3s_ready_timeout }}

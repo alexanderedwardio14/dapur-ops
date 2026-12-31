@@ -7,7 +7,8 @@
     fail_msg: K3s needs an x86_64 server with at least 2 GB of memory here.
     quiet: true
 
-# Pods talk to the Kubernetes API and the kubelet on the host.
+# Pods talk to the Kubernetes API and the kubelet on the host. K3s currently lets
+# them through by itself, but it recommends a rule like this when ufw is on.
 # cni0 is the bridge K3s creates for pods, so outside traffic cannot match.
 - name: Let pods reach the server through the firewall
   community.general.ufw:

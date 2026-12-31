@@ -110,15 +110,20 @@ newest one.
 
 **Choice:** Allow traffic from the pod network only when it arrives on `cni0`, the bridge K3s creates for pods.
 
-**Why:** Pods must reach the Kubernetes API and the kubelet on the server, which the default deny would block. Tying the
-rule to the bridge means outside traffic with a forged pod address does not match it.
+**Why:** Pods must reach the Kubernetes API and the kubelet on the server, and K3s recommends allowing the pod network
+when ufw is on. Tying the rule to the bridge means outside traffic with a forged pod address does not match it.
+
+**What testing showed:** Pods still got through with the rule removed, because K3s's network policy rules accept their
+traffic before ufw sees it. The rule stays so that the setup does not depend on that internal detail.
+
+**Cost:** ufw does not protect the server from its own pods. Limiting them needs Kubernetes network policies.
 
 ## Ingress and load balancer off, NodePorts local
 
 **Choice:** Disable Traefik and ServiceLB, and limit NodePorts to `127.0.0.0/8`.
 
-**Why:** Kubernetes forwards published ports before ufw's incoming rules see them. A service could therefore be public
-even though `ufw status` says incoming traffic is denied.
+**Why:** Kubernetes forwards published ports before ufw's incoming rules see them. Testing confirmed it: without the
+limit, a NodePort was reachable from outside while ufw reported that incoming traffic was denied.
 
 **Cost:** There is no public access yet. A pod that asks for a `hostPort` could still bypass ufw.
 

@@ -13,7 +13,7 @@ Kubernetes cluster with tested database backups.
 | --- | --- | --- |
 | 1 | Ansible server setup and hardening | Built, tested on local virtual machines |
 | 1 | YAML and Ansible linting in GitHub Actions | Built |
-| 2 | K3s, installed and checked by the same playbook | In progress, not yet tested on a server |
+| 2 | K3s, installed and checked by the same playbook | Built, tested on local virtual machines |
 | 3 | Argo CD | Planned |
 | 4 | Prometheus and Grafana | Planned |
 | 5 | PostgreSQL backup and restore-test job | Planned |
@@ -22,7 +22,10 @@ Kubernetes cluster with tested database backups.
 **What was tested:** both playbooks ran on disposable virtual machines made from the official Ubuntu 22.04 and 24.04
 cloud images. A second run of `site.yml` changed nothing, and the hardening held after a reboot. With deliberately
 broken SSH settings, the server restored access by itself. That test used a shorter timer of 75 seconds.
-**What was not:** a server at a hosting provider, and Ubuntu releases newer than 24.04, which the playbook accepts.
+K3s was then installed on the same machines. A second run changed nothing. A small test app had working DNS, network
+access and storage, and kept its data after a reboot. From outside, only SSH was reachable.
+**What was not:** a server at a hosting provider, downloading container images from Docker Hub during the K3s install
+(they were loaded in advance), upgrading K3s, and Ubuntu releases newer than 24.04, which the playbook accepts.
 
 ## What the playbooks do
 
