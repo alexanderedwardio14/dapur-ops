@@ -15,7 +15,7 @@ Kubernetes cluster with tested database backups.
 | 1 | YAML and Ansible linting in GitHub Actions | Built |
 | 2 | K3s, installed and checked by the same playbook | Built, tested on local virtual machines |
 | 3 | Argo CD, deploying the applications in this repository | Built, tested on a local Ubuntu 22.04 virtual machine |
-| 4 | Prometheus and Grafana | Planned |
+| 4 | Prometheus and Grafana, deployed by Argo CD | In progress, not yet tested on a server |
 | 5 | PostgreSQL backup and restore-test job | Planned |
 | 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
 
@@ -41,6 +41,9 @@ your public key. It disables nothing.
 3. **ssh_hardening**: turns off root login and password login, with the lockout protection below.
 4. **k3s**: installs a pinned K3s release and waits until its system components run.
 5. **argocd**: installs a pinned Argo CD release and points it at this repository.
+6. **monitoring_host**: installs the server metrics exporter and gives Prometheus read access to the node.
+
+Argo CD then deploys Prometheus and Grafana from `kubernetes/apps/monitoring/`.
 
 ### How SSH lockout is prevented
 
@@ -151,16 +154,30 @@ Change the password under *User Info*, then delete the generated one:
 ssh ops@SERVER_ADDRESS 'sudo kubectl -n argocd delete secret argocd-initial-admin-secret'
 ```
 
+**10. Open Grafana.** Keep this tunnel open, then visit <http://localhost:3000>. There is no login: the dashboard is
+read-only and only people with SSH access can reach it:
+
+```bash
+ssh -L 3000:localhost:3000 ops@SERVER_ADDRESS 'sudo kubectl -n monitoring port-forward service/grafana 3000:3000'
+```
+
+Alerts appear on the dashboard only. Nobody gets a message yet; that needs Alertmanager, which is not set up.
+
+To change a dashboard or an alert, edit the files in `kubernetes/apps/monitoring/` and merge them to `main`.
+
 ### Adding an application
 
 Create a folder in `kubernetes/apps/` with Kubernetes manifests and merge it to `main`. Argo CD deploys it into a
-namespace with the folder's name. Deleting the folder deletes the application **and its data**. `hello` is a small example.
+namespace with the folder's name. Pods that ask for risky rights, such as privileged mode, are refused. Deleting the folder deletes the application **and its data**. `hello` is a small example.
 
 Argo CD reads this repository without a login, so the repository must be public. For a fork, set `argocd_repo_url`:
 
 ```bash
 vi roles/argocd/defaults/main.yml
 ```
+
+An application that Argo CD refused can stay listed for about five minutes after you remove its folder, because Argo CD
+finishes its retries first.
 
 ### Upgrading K3s
 
@@ -189,7 +206,7 @@ Wait three minutes for the timer to restore the old settings, fix the cause, and
 ansible/
   inventory/                   Example inventory and shared settings
   playbooks/                   bootstrap.yml and site.yml
-  roles/                       admin_user, base, firewall, ssh_hardening, k3s, argocd
+  roles/                       admin_user, base, firewall, ssh_hardening, k3s, argocd, monitoring_host
 kubernetes/apps/                One folder per application, deployed by Argo CD
 docs/decisions.md              Why it is built this way
 ```

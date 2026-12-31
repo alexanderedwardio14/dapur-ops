@@ -1,0 +1,20 @@
+---
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - prometheus.yaml
+  - grafana.yaml
+# Kustomize adds a hash of the content to each name. A changed setting therefore
+# gets a new name, and the pod restarts with it.
+configMapGenerator:
+  - name: prometheus-config
+    files:
+      - prometheus/prometheus.yml
+      - prometheus/alerts.yml
+  - name: grafana-provisioning
+    files:
+      - grafana/datasource.yml
+      - grafana/dashboards.yml
+  - name: grafana-dashboards
+    files:
+      - grafana/server.json

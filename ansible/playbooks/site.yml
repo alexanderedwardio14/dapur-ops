@@ -18,3 +18,4 @@
     - role: ssh_hardening
     - role: k3s
     - role: argocd
+    - role: monitoring_host

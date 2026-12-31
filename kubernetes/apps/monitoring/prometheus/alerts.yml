@@ -1,0 +1,36 @@
+---
+groups:
+  - name: dapur
+    rules:
+      - alert: TargetDown
+        expr: up == 0
+        for: 5m
+        annotations:
+          summary: "Prometheus cannot read metrics from {{ $labels.job }}"
+
+      - alert: DiskAlmostFull
+        expr: >-
+          node_filesystem_avail_bytes{mountpoint="/"}
+          / node_filesystem_size_bytes{mountpoint="/"} < 0.15
+        for: 10m
+        annotations:
+          summary: "Less than 15% of the disk is free"
+
+      - alert: MemoryAlmostFull
+        expr: node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes < 0.10
+        for: 10m
+        annotations:
+          summary: "Less than 10% of the memory is available"
+
+      - alert: ContainerRestarting
+        expr: >-
+          count by (namespace, pod, container)
+          (last_over_time(container_start_time_seconds{container!="POD"}[30m])) > 3
+        annotations:
+          summary: "{{ $labels.namespace }}/{{ $labels.pod }} keeps restarting"
+
+      - alert: AppNotHealthy
+        expr: argocd_app_info{health_status!="Healthy"} == 1 or argocd_app_info{sync_status!="Synced"} == 1
+        for: 15m
+        annotations:
+          summary: "Application {{ $labels.name }} is unhealthy or differs from Git"
