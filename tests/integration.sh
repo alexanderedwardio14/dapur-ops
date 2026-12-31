@@ -103,7 +103,8 @@ echo "ok: only the key works"
 step "Applications arrive from Git"
 refresh() {
   kubectl --namespace argocd annotate --overwrite applicationset apps argocd.argoproj.io/application-set-refresh=true >/dev/null
-  kubectl --namespace argocd annotate --overwrite applications --all argocd.argoproj.io/refresh=normal >/dev/null
+  # Only saves waiting time. It fails if Argo CD removes an application at the same moment.
+  kubectl --namespace argocd annotate --overwrite applications --all argocd.argoproj.io/refresh=normal >/dev/null || true
 }
 push() { git -C "$work/checkout" add -A && git -C "$work/checkout" commit -qm "$1" && git -C "$work/checkout" push -q && refresh; }
 healthy() { kubectl --namespace argocd get application "$1" --no-headers | grep -E 'Synced +Healthy' >/dev/null; }
