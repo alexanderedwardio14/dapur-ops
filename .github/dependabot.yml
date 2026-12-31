@@ -7,9 +7,14 @@ updates:
     schedule:
       interval: monthly
   - package-ecosystem: pip
-    directories: [/, /ansible]
+    # requirements-dev.txt here includes ansible/requirements.txt, so this covers both.
+    directory: /
     schedule:
       interval: monthly
+    ignore:
+      # Ansible 15 needs Python 3.13. Ubuntu 24.04 comes with 3.12.
+      - dependency-name: ansible
+        update-types: [version-update:semver-major]
   - package-ecosystem: docker
     directories: [/kubernetes/apps/*]
     schedule:
