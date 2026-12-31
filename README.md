@@ -11,7 +11,7 @@ Kubernetes cluster with tested database backups.
 
 | Part | What it covers | Status |
 | --- | --- | --- |
-| 1 | Ansible server setup and hardening | Built, tested in containers only |
+| 1 | Ansible server setup and hardening | Built, tested on local virtual machines |
 | 1 | YAML and Ansible linting in GitHub Actions | Built |
 | 2 | K3s | Planned |
 | 3 | Argo CD | Planned |
@@ -19,9 +19,10 @@ Kubernetes cluster with tested database backups.
 | 5 | PostgreSQL backup and restore-test job | Planned |
 | 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
 
-**What was tested:** both playbooks ran against disposable Ubuntu 24.04 containers with systemd and SSH, including a
-second run that changed nothing and deliberate SSH failures.
-**What was not:** a real server or virtual machine, and Ubuntu 22.04 (accepted by the playbook, but untested).
+**What was tested:** both playbooks ran on disposable virtual machines made from the official Ubuntu 22.04 and 24.04
+cloud images. A second run of `site.yml` changed nothing, and the hardening held after a reboot. With deliberately
+broken SSH settings, the server restored access by itself. That test used a shorter timer of 75 seconds.
+**What was not:** a server at a hosting provider, and Ubuntu releases newer than 24.04, which the playbook accepts.
 
 ## What the playbooks do
 
