@@ -1,5 +1,5 @@
 ---
-# "kubectl wait" gives up at once if the API does not answer, so retry that first.
+# "kubectl" gives up at once if the API does not answer, so retry that first.
 - name: Wait for the Kubernetes API
   ansible.builtin.command: k3s kubectl get --raw /readyz
   register: k3s_api
@@ -8,11 +8,15 @@
   retries: 30
   delay: 10
 
+# K3s creates these shortly after the API starts to answer.
 - name: Wait for the system components to exist
   ansible.builtin.command: >-
-    k3s kubectl --namespace kube-system wait --for=create --timeout={{ k3s_ready_timeout }}
-    deployment/coredns deployment/metrics-server deployment/local-path-provisioner
+    k3s kubectl --namespace kube-system get deployment coredns metrics-server local-path-provisioner
+  register: k3s_components
   changed_when: false
+  until: k3s_components.rc == 0
+  retries: 60
+  delay: 5
 
 - name: Wait for the node to be ready
   ansible.builtin.command: k3s kubectl wait --for=condition=Ready node --all --timeout={{ k3s_ready_timeout }}
