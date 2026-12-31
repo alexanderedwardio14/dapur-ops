@@ -146,7 +146,7 @@ spec:
         # Until the first backup, report 0. The "backup too old" alert then fires,
         # which is right: there is no backup yet.
         - name: first-status
-          image: docker.io/library/busybox:1.37
+          image: docker.io/library/busybox:1.38
           command:
             - sh
             - -c
@@ -161,7 +161,7 @@ spec:
               mountPath: /status
       containers:
         - name: web
-          image: docker.io/library/busybox:1.37
+          image: docker.io/library/busybox:1.38
           command: [httpd, -f, -p, "8080", -h, /status]
           ports:
             - name: http
