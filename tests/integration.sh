@@ -37,6 +37,11 @@ show_state() {
     step "State at the time of the failure"
     kubectl get pods --all-namespaces || true
     kubectl --namespace argocd get applications || true
+    kubectl --namespace argocd get applications -o 'jsonpath={range .items[*]}{.metadata.name}: {.status.conditions}{"\n"}{end}' || true
+    kubectl --namespace argocd logs deployment/argocd-repo-server --tail=200 | grep -i error | tail -n 10 || true
+    echo "Git server:"
+    tail -n 20 "$work/git-server.log" || true
+    df -h / || true
     kubectl get events --all-namespaces --field-selector type=Warning | tail -n 30 || true
   fi
   if [ -n "${git_server:-}" ]; then kill "$git_server" || true; fi
@@ -58,6 +63,8 @@ ssh-keyscan "$address" >>~/.ssh/known_hosts 2>/dev/null
 mkdir "$work/git"
 git clone -q --bare "$repo" "$work/git/dapur-ops.git"
 git -C "$work/git/dapur-ops.git" branch -f "$branch" "$(git -C "$repo" rev-parse HEAD)"
+# Argo CD cannot read a repository whose default branch does not exist.
+git -C "$work/git/dapur-ops.git" symbolic-ref HEAD "refs/heads/$branch"
 git clone -q --branch "$branch" "$work/git/dapur-ops.git" "$work/checkout"
 git -C "$work/checkout" config user.name test
 git -C "$work/checkout" config user.email test@example.invalid

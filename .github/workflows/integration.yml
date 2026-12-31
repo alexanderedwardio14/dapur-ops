@@ -42,6 +42,10 @@ jobs:
       - name: Install Ansible
         run: pip install -r ansible/requirements.txt
 
+      # GitHub's machines are nearly full, and Kubernetes stops pods when the disk is.
+      - name: Free disk space
+        run: sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/hostedtoolcache/CodeQL
+
       - name: Set up the server and check it
         run: tests/integration.sh
         env:
