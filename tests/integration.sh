@@ -144,7 +144,8 @@ echo "ok: privileged pod refused"
 rm -r "$work"/checkout/kubernetes/apps/{evil,kube-system}
 push "Remove dangerous applications"
 app_gone() { ! kubectl --namespace argocd get application "$1" 2>/dev/null; }
-retry 300 "removed folder removes the application" app_gone evil
+# Argo CD first finishes its retries of the refused deployment, which takes five minutes.
+retry 600 "removed folder removes the application" app_gone evil
 
 step "Only SSH is reachable from outside"
 # A separate network namespace acts as another computer.

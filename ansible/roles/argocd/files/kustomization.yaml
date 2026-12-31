@@ -6,6 +6,10 @@ kind: Kustomization
 namespace: argocd
 resources:
   - install.yaml
+images:
+  # The same image. Amazon's registry often refuses downloads without an account.
+  - name: public.ecr.aws/docker/library/redis
+    newName: docker.io/library/redis
 patches:
   # Single sign-on. The built-in admin account is enough for one person.
   - patch: |-

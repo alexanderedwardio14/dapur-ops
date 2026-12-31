@@ -207,6 +207,9 @@ Argo CD reads this repository without a login, so the repository must be public.
 vi roles/argocd/defaults/main.yml
 ```
 
+An application that Argo CD refused can stay listed for about five minutes after you remove its folder, because Argo CD
+finishes its retries first.
+
 ### Upgrading K3s
 
 Change the version and the checksum together, moving one minor version at a time, then run `site.yml` again:
