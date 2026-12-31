@@ -11,23 +11,30 @@ Kubernetes cluster with tested database backups.
 
 | Part | What it covers | Status |
 | --- | --- | --- |
-| 1 | Ansible server setup and hardening | Built, tested on local virtual machines |
-| 1 | YAML and Ansible linting in GitHub Actions | Built |
-| 2 | K3s, installed and checked by the same playbook | Built, tested on local virtual machines |
-| 3 | Argo CD, deploying the applications in this repository | Built, tested on a local Ubuntu 22.04 virtual machine |
-| 4 | Prometheus and Grafana, deployed by Argo CD | In progress, not yet tested on a server |
-| 5 | PostgreSQL with a nightly backup that is restored as a test | In progress, not yet tested on a server |
-| 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
+| 1 | Ansible server setup and hardening | Built and tested |
+| 2 | K3s, installed and checked by the same playbook | Built and tested |
+| 3 | Argo CD, deploying the applications in this repository | Built and tested |
+| 4 | Prometheus and Grafana, deployed by Argo CD | Built and tested |
+| 5 | PostgreSQL with a nightly backup that is restored as a test | Built and tested |
+| 6 | Checks for code, manifests, alert rules, leaked secrets and the whole server | Built |
+| - | Alert messages, backups outside the server, public access with HTTPS | Planned |
 
-**What was tested:** both playbooks ran on disposable virtual machines made from the official Ubuntu 22.04 and 24.04
-cloud images. A second run of `site.yml` changed nothing, and the hardening held after a reboot. With deliberately
-broken SSH settings, the server restored access by itself. That test used a shorter timer of 75 seconds.
-K3s was then installed on the same machines. A second run changed nothing. A small test app had working DNS, network
-access and storage, and kept its data after a reboot. From outside, only SSH was reachable.
-Argo CD was tested on Ubuntu 22.04. It deployed the example app from a local copy of this repository, applied a change
-made in Git, undid a manual change, refused an app that asked for cluster admin rights, and worked after a reboot.
-**What was not:** Argo CD on Ubuntu 24.04, Argo CD reading this repository from GitHub, a server at a hosting provider,
-upgrading K3s or Argo CD, and Ubuntu releases newer than 24.04, which the playbook accepts.
+**What is tested on every pull request that touches the setup:** GitHub creates new Ubuntu 22.04 and 24.04 machines,
+runs both playbooks and checks that:
+
+- a second run changes nothing, root and password logins are refused, and only SSH is reachable from outside;
+- Argo CD deploys every application, applies a change from Git, undoes a manual change and refuses dangerous apps;
+- Prometheus collects all metrics, and an alert fires when a metric source stops;
+- a backup is made and restored, and brings back a deleted table.
+
+**What was tested by hand:** on virtual machines made from Ubuntu's official images, the hardening and K3s storage
+survived a reboot, and a server with deliberately broken SSH settings restored access by itself (with a shorter timer of
+75 seconds). In a local K3s container, the database and monitoring history survived a restart, and the data stayed when
+the database folder was removed from Git.
+
+**What was not tested:** a server at a hosting provider, a server with only 4 GB of memory running everything, Argo CD
+reading this repository from GitHub, the nightly schedule itself, upgrades of K3s or Argo CD, and Ubuntu releases newer
+than 24.04, which the playbook accepts.
 
 ## What the playbooks do
 
@@ -233,7 +240,7 @@ Wait three minutes for the timer to restore the old settings, fix the cause, and
 ## Repository layout
 
 ```text
-.github/workflows/lint.yml     Lint checks
+.github/workflows/             Lint checks and the full server test
 ansible/
   inventory/                   Example inventory and shared settings
   playbooks/                   bootstrap.yml and site.yml
@@ -243,8 +250,6 @@ kubernetes/apps/               One folder per application, deployed by Argo CD
 tests/                         Sets up a whole disposable server and checks it
 docs/decisions.md              Why it is built this way
 ```
-
-Folders for the planned parts will be added together with working code.
 
 ## Run the checks locally
 
@@ -261,6 +266,15 @@ yamllint --strict .
 ```bash
 cd ansible && ansible-lint --offline --strict -c ../.ansible-lint.yml
 ```
+
+With `kubectl` and [kubeconform](https://github.com/yannh/kubeconform) installed, this checks the Kubernetes manifests:
+
+```bash
+tests/manifests.sh
+```
+
+`tests/integration.sh` sets up a whole server and changes SSH and the firewall on the machine it runs on. Leave it to
+GitHub Actions, or use a machine you can throw away.
 
 ## Secrets
 
