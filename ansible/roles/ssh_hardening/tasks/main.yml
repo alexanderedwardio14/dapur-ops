@@ -1,0 +1,44 @@
+---
+- name: Refuse to continue unless connected over SSH as the regular user
+  ansible.builtin.assert:
+    that:
+      - ansible_user == admin_user
+      - admin_user != 'root'
+      - ansible_connection | default('ssh') in ['ssh', 'ansible.builtin.ssh']
+    fail_msg: Run this as admin_user over SSH. Otherwise the key login check proves nothing.
+    quiet: true
+
+- name: Prove that key login works before changing anything
+  ansible.builtin.include_tasks: verify_key_login.yml
+
+- name: Compare the current SSH settings with the wanted ones
+  ansible.builtin.template:
+    src: 00-dapur-ops.conf.j2
+    dest: "{{ ssh_hardening_conf }}"
+    owner: root
+    group: root
+    mode: "0644"
+  check_mode: true
+  register: ssh_hardening_pending
+
+- name: Apply the SSH settings
+  ansible.builtin.include_tasks: apply.yml
+  when:
+    - ssh_hardening_pending is changed
+    - not ansible_check_mode
+
+- name: Read the settings sshd really uses
+  ansible.builtin.command: sshd -T
+  register: ssh_hardening_effective
+  changed_when: false
+  when: not ansible_check_mode
+
+- name: Check that root and password logins are off
+  ansible.builtin.assert:
+    that:
+      - "'permitrootlogin no' in ssh_hardening_effective.stdout_lines"
+      - "'passwordauthentication no' in ssh_hardening_effective.stdout_lines"
+      - "'kbdinteractiveauthentication no' in ssh_hardening_effective.stdout_lines"
+    fail_msg: Another sshd setting overrides {{ ssh_hardening_conf }}.
+    quiet: true
+  when: not ansible_check_mode

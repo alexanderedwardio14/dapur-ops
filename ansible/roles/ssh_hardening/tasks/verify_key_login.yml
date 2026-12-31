@@ -1,0 +1,22 @@
+---
+- name: Verify over a brand new connection that may only use the key
+  vars:
+    # ControlPath=none stops Ansible from reusing a connection that is already open.
+    ansible_ssh_args: >-
+      -o ControlMaster=no -o ControlPath=none
+      -o PreferredAuthentications=publickey -o PasswordAuthentication=no
+    ansible_ssh_retries: 3
+  block:
+    - name: Log in with the key
+      ansible.builtin.command: id -un
+      become: false
+      register: ssh_hardening_login
+      changed_when: false
+      check_mode: false
+      failed_when: ssh_hardening_login.stdout | default('') != admin_user
+
+    - name: Check that sudo works in that login
+      ansible.builtin.command: sudo -n true
+      become: false
+      changed_when: false
+      check_mode: false

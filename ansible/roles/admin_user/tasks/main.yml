@@ -1,0 +1,36 @@
+---
+- name: Check the user name
+  ansible.builtin.assert:
+    that:
+      - admin_user is match('^[a-z][a-z0-9_-]*$')
+      - admin_user != 'root'
+    fail_msg: admin_user must be a regular lowercase user name, not root.
+    quiet: true
+
+- name: Check that the key file holds one public key
+  ansible.builtin.assert:
+    that:
+      - admin_user_public_key is match('^(ssh|ecdsa|sk)-[^\n]+$')
+    fail_msg: "{{ admin_public_key_file }} is not a single OpenSSH public key. Never point this at a private key."
+    quiet: true
+
+- name: Create the user
+  ansible.builtin.user:
+    name: "{{ admin_user }}"
+    shell: /bin/bash
+    groups: sudo
+    append: true
+
+- name: Install the public key
+  ansible.posix.authorized_key:
+    user: "{{ admin_user }}"
+    key: "{{ admin_user_public_key }}"
+
+- name: Allow sudo without a password
+  ansible.builtin.copy:
+    dest: /etc/sudoers.d/90-dapur-admin
+    content: "{{ admin_user }} ALL=(ALL:ALL) NOPASSWD: ALL\n"
+    owner: root
+    group: root
+    mode: "0440"
+    validate: /usr/sbin/visudo -cf %s

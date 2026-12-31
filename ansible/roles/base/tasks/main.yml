@@ -1,0 +1,32 @@
+---
+- name: Upgrade installed packages
+  ansible.builtin.apt:
+    update_cache: true
+    cache_valid_time: 3600
+    upgrade: safe
+    # A fresh server is often still running its own first-boot updates.
+    lock_timeout: 300
+
+- name: Install base packages
+  ansible.builtin.apt:
+    name: "{{ base_packages }}"
+    state: present
+    lock_timeout: 300
+
+- name: Enable automatic security updates
+  ansible.builtin.copy:
+    src: 20auto-upgrades
+    dest: /etc/apt/apt.conf.d/20auto-upgrades
+    owner: root
+    group: root
+    mode: "0644"
+
+- name: Check whether a reboot is needed
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: base_reboot_required
+
+- name: Report a pending reboot
+  ansible.builtin.debug:
+    msg: This server needs a reboot to finish its updates. Reboot it when convenient.
+  when: base_reboot_required.stat.exists

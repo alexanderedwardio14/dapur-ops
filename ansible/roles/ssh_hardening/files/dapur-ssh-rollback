@@ -1,0 +1,13 @@
+#!/bin/sh
+# Managed by Ansible (dapur-ops). Restores the previous SSH settings.
+# A systemd timer runs this if Ansible cannot prove that key login still works.
+set -eu
+
+conf=/etc/ssh/sshd_config.d/00-dapur-ops.conf
+
+if [ -f "$conf.rollback" ]; then
+    mv -f "$conf.rollback" "$conf"
+else
+    rm -f "$conf"
+fi
+systemctl reload-or-restart ssh
