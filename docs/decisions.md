@@ -268,6 +268,28 @@ every value in it is right.
 
 **Cost:** It does not cover losing the server. A copy somewhere else is the most important next step.
 
+## A full server test on every change
+
+**Choice:** GitHub builds a new Ubuntu 22.04 and 24.04 machine for each pull request that touches the setup, runs both
+playbooks and checks the result, including attacks that must fail and a real restore.
+
+**Why:** Lint checks cannot show that a server works. These machines are thrown away, so the test may change anything.
+
+**Cost:** Each run takes far longer than the lint checks and uses the account's free minutes while the repository is
+private. GitHub's machines also have more memory and preinstalled software than a small rented server.
+
+## Leaked secrets are searched in the whole history
+
+**Choice:** `gitleaks` reads every commit, not only the latest files.
+
+**Why:** Deleting a password in a new commit does not remove it from Git. A leaked secret must be replaced.
+
+## Updates arrive as pull requests
+
+**Choice:** Dependabot looks for new versions monthly. K3s, Argo CD and new major PostgreSQL versions stay manual.
+
+**Why:** Pinned versions are safe only if someone updates them. The three exceptions need steps beyond changing a number.
+
 ## What the lint checks do and do not prove
 
 **Choice:** yamllint, a syntax check, and ansible-lint with its strictest profile, `production`.

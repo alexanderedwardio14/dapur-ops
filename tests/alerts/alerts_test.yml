@@ -1,0 +1,48 @@
+---
+# Feeds made-up numbers to the alert rules and checks which alerts fire after 20 minutes.
+rule_files: [../../kubernetes/apps/monitoring/prometheus/alerts.yml]
+evaluation_interval: 1m
+tests:
+  - interval: 1m
+    input_series:
+      - {series: 'up{job="server"}', values: '0x40'}
+      - {series: 'up{job="containers"}', values: '1x40'}
+      - {series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: '10x40'}
+      - {series: 'node_filesystem_size_bytes{mountpoint="/"}', values: '100x40'}
+      - {series: 'node_memory_MemAvailable_bytes', values: '5x40'}
+      - {series: 'node_memory_MemTotal_bytes', values: '100x40'}
+      - {series: 'argocd_app_info{name="bad",health_status="Healthy",sync_status="OutOfSync"}', values: '1x40'}
+      - {series: 'argocd_app_info{name="good",health_status="Healthy",sync_status="Synced"}', values: '1x40'}
+      - {series: 'container_start_time_seconds{namespace="n",pod="p",container="c",id="1"}', values: '1x5'}
+      - {series: 'container_start_time_seconds{namespace="n",pod="p",container="c",id="2"}', values: '_x5 2x5'}
+      - {series: 'container_start_time_seconds{namespace="n",pod="p",container="c",id="3"}', values: '_x10 3x5'}
+      - {series: 'container_start_time_seconds{namespace="n",pod="p",container="c",id="4"}', values: '_x15 4x20'}
+      - {series: 'container_start_time_seconds{namespace="n",pod="calm",container="c",id="9"}', values: '1x40'}
+      # Promtool's clock starts at 0, so a backup from 30 hours earlier is negative.
+      - {series: 'dapur_backup_last_verified_timestamp_seconds', values: '-108000x40'}
+    promql_expr_test:
+      - expr: sum by (alertname, job, name, pod) (ALERTS{alertstate="firing"})
+        eval_time: 20m
+        exp_samples:
+          - {labels: '{alertname="TargetDown",job="server"}', value: 1}
+          - {labels: '{alertname="DiskAlmostFull"}', value: 1}
+          - {labels: '{alertname="MemoryAlmostFull"}', value: 1}
+          - {labels: '{alertname="BackupTooOld"}', value: 1}
+          - {labels: '{alertname="AppNotHealthy",name="bad"}', value: 1}
+          - {labels: '{alertname="ContainerRestarting",pod="p"}', value: 1}
+
+  # A healthy server: nothing fires.
+  - interval: 1m
+    input_series:
+      - {series: 'up{job="server"}', values: '1x40'}
+      - {series: 'node_filesystem_avail_bytes{mountpoint="/"}', values: '50x40'}
+      - {series: 'node_filesystem_size_bytes{mountpoint="/"}', values: '100x40'}
+      - {series: 'node_memory_MemAvailable_bytes', values: '50x40'}
+      - {series: 'node_memory_MemTotal_bytes', values: '100x40'}
+      - {series: 'argocd_app_info{name="good",health_status="Healthy",sync_status="Synced"}', values: '1x40'}
+      - {series: 'container_start_time_seconds{namespace="n",pod="p",container="c",id="1"}', values: '1x40'}
+      - {series: 'dapur_backup_last_verified_timestamp_seconds', values: '0x40'}
+    promql_expr_test:
+      - expr: ALERTS
+        eval_time: 20m
+        exp_samples: []

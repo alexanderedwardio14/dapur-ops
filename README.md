@@ -17,7 +17,7 @@ Kubernetes cluster with tested database backups.
 | 3 | Argo CD, deploying the applications in this repository | Built, tested on a local Ubuntu 22.04 virtual machine |
 | 4 | Prometheus and Grafana, deployed by Argo CD | In progress, not yet tested on a server |
 | 5 | PostgreSQL with a nightly backup that is restored as a test | In progress, not yet tested on a server |
-| 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
+| 6 | Checks for manifests, scripts, alert rules and leaked secrets | Built |
 
 **What was tested:** both playbooks ran on disposable virtual machines made from the official Ubuntu 22.04 and 24.04
 cloud images. A second run of `site.yml` changed nothing, and the hardening held after a reboot. With deliberately
@@ -230,7 +230,7 @@ Wait three minutes for the timer to restore the old settings, fix the cause, and
 ## Repository layout
 
 ```text
-.github/workflows/lint.yml     Lint checks
+.github/workflows/             Lint checks and the full server test
 ansible/
   inventory/                   Example inventory and shared settings
   playbooks/                   bootstrap.yml and site.yml
@@ -240,8 +240,6 @@ kubernetes/apps/               One folder per application, deployed by Argo CD
 tests/                         Sets up a whole disposable server and checks it
 docs/decisions.md              Why it is built this way
 ```
-
-Folders for the planned parts will be added together with working code.
 
 ## Run the checks locally
 
@@ -258,6 +256,15 @@ yamllint --strict .
 ```bash
 cd ansible && ansible-lint --offline --strict -c ../.ansible-lint.yml
 ```
+
+With `kubectl` and [kubeconform](https://github.com/yannh/kubeconform) installed, this checks the Kubernetes manifests:
+
+```bash
+tests/manifests.sh
+```
+
+`tests/integration.sh` sets up a whole server and changes SSH and the firewall on the machine it runs on. Leave it to
+GitHub Actions, or use a machine you can throw away.
 
 ## Secrets
 
