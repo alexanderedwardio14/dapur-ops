@@ -14,7 +14,7 @@ Kubernetes cluster with tested database backups.
 | 1 | Ansible server setup and hardening | Built, tested on local virtual machines |
 | 1 | YAML and Ansible linting in GitHub Actions | Built |
 | 2 | K3s, installed and checked by the same playbook | Built, tested on local virtual machines |
-| 3 | Argo CD, deploying the applications in this repository | In progress, not yet tested on a server |
+| 3 | Argo CD, deploying the applications in this repository | Built, tested on a local Ubuntu 22.04 virtual machine |
 | 4 | Prometheus and Grafana | Planned |
 | 5 | PostgreSQL backup and restore-test job | Planned |
 | 6 | More GitHub Actions checks, such as manifest validation and secret scanning | Planned |
@@ -24,8 +24,10 @@ cloud images. A second run of `site.yml` changed nothing, and the hardening held
 broken SSH settings, the server restored access by itself. That test used a shorter timer of 75 seconds.
 K3s was then installed on the same machines. A second run changed nothing. A small test app had working DNS, network
 access and storage, and kept its data after a reboot. From outside, only SSH was reachable.
-**What was not:** a server at a hosting provider, downloading container images from Docker Hub during the K3s install
-(they were loaded in advance), upgrading K3s, and Ubuntu releases newer than 24.04, which the playbook accepts.
+Argo CD was tested on Ubuntu 22.04. It deployed the example app from a local copy of this repository, applied a change
+made in Git, undid a manual change, refused an app that asked for cluster admin rights, and worked after a reboot.
+**What was not:** Argo CD on Ubuntu 24.04, Argo CD reading this repository from GitHub, a server at a hosting provider,
+upgrading K3s or Argo CD, and Ubuntu releases newer than 24.04, which the playbook accepts.
 
 ## What the playbooks do
 
