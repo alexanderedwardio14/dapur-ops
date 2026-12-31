@@ -168,6 +168,14 @@ Change the version and the checksum together, moving one minor version at a time
 vi roles/k3s/defaults/main.yml
 ```
 
+### If Argo CD stays unready after a failed upgrade
+
+Kubernetes does not replace a broken application controller by itself. Delete it, then run `site.yml` again:
+
+```bash
+ssh ops@SERVER_ADDRESS 'sudo kubectl -n argocd delete pod argocd-application-controller-0'
+```
+
 ### If the SSH step fails
 
 Wait three minutes for the timer to restore the old settings, fix the cause, and run `site.yml` again.

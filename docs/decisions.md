@@ -174,6 +174,13 @@ no cluster-wide objects except namespaces.
 
 **Why:** Neither is used, and each one costs memory and needs updates.
 
+## Argo CD starts from stored images
+
+**Choice:** Change `imagePullPolicy` from `Always` to `IfNotPresent`.
+
+**Why:** The official release asks the registry every time a pod starts, so Argo CD could not restart while the registry
+is down. Testing without registry access showed this. The version is pinned, so the stored image is the right one.
+
 ## The web interface stays private
 
 **Choice:** Argo CD is reached through an SSH tunnel.
