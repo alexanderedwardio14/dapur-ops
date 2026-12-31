@@ -41,6 +41,9 @@ jobs:
         working-directory: ansible
         run: ansible-lint --offline --strict -c ../.ansible-lint.yml
 
+      - name: Check shell scripts
+        run: git ls-files '*.sh' | xargs shellcheck
+
   manifests:
     runs-on: ubuntu-24.04
     timeout-minutes: 10
@@ -72,9 +75,6 @@ jobs:
         run: |
           docker run --rm -v "$PWD:/repo:ro" --entrypoint promtool "$PROMETHEUS_IMAGE" \
             test rules /repo/tests/alerts/alerts_test.yml
-
-      - name: Check shell scripts
-        run: git ls-files '*.sh' | xargs shellcheck
 
   secrets:
     runs-on: ubuntu-24.04
