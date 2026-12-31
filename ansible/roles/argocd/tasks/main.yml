@@ -61,7 +61,11 @@
         - deployment/argocd-server
         - deployment/argocd-applicationset-controller
         - statefulset/argocd-application-controller
+      register: argocd_rollout
       changed_when: false
+      until: argocd_rollout.rc == 0
+      retries: 3
+      delay: 20
 
     - name: Let Argo CD watch the repository
       ansible.builtin.include_tasks: apply.yml
