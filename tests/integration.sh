@@ -83,6 +83,13 @@ play() {
   (cd "$repo/ansible" && ansible-playbook -i inventory/hosts.example.yml -e "@$work/vars.yml" "$@") | tee "$work/play.log"
 }
 
+step "The repository in the settings can be read without a login"
+settings=$repo/ansible/roles/argocd/defaults/main.yml
+public_url=$(sed -n 's/^argocd_repo_url: //p' "$settings")
+public_branch=$(sed -n 's/^argocd_repo_branch: //p' "$settings")
+GIT_TERMINAL_PROMPT=0 git -C / -c credential.helper= ls-remote --exit-code "$public_url" "refs/heads/$public_branch" ||
+  fail "Argo CD could not read $public_url"
+
 step "Create the user"
 play playbooks/bootstrap.yml
 

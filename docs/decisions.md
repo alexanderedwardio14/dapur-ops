@@ -286,9 +286,11 @@ private. GitHub's machines also have more memory and preinstalled software than 
 
 ## Updates arrive as pull requests
 
-**Choice:** Dependabot looks for new versions monthly. K3s, Argo CD and new major PostgreSQL versions stay manual.
+**Choice:** Dependabot looks for new versions monthly. K3s, Argo CD and new major versions of PostgreSQL and
+Ansible stay manual.
 
-**Why:** Pinned versions are safe only if someone updates them. The three exceptions need steps beyond changing a number.
+**Why:** Pinned versions are safe only if someone updates them. The exceptions need steps beyond changing a
+number.
 
 ## What the lint checks do and do not prove
 
